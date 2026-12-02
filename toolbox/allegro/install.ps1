@@ -107,15 +107,37 @@ try {
             $retiredPayloads[$name] = $retired
         }
     }
-    $rootPath = $payloadDir.Replace('\', '/').Replace('"', '\"')
-    if ($rootPath -match '[^\x20-\x7e]') { throw 'Cadence HOME must use an ASCII path for this installer.' }
+    # Keep the startup block and all legacy SKILL paths ASCII without moving
+    # the user's real HOME. An NTFS junction needs no administrator privileges
+    # and also works when Windows 8.3 short-name generation is disabled.
+    $skillRoot = $payloadDir
+    if ($skillRoot -match '[^\x20-\x7e]') {
+        $aliasBase = [Environment]::GetFolderPath('CommonApplicationData')
+        if ($aliasBase -match '[^\x20-\x7e]') {
+            throw 'Cannot create an ASCII Allegro path alias under ProgramData.'
+        }
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try {
+            $key = [Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($payloadDir).TrimEnd('\', '/').ToUpperInvariant())
+            $hash = [BitConverter]::ToString($sha.ComputeHash($key)).Replace('-', '').ToLowerInvariant()
+        } finally { $sha.Dispose() }
+        $skillRoot = Join-Path $aliasBase ('XiaokaiAllegro-' + $hash)
+        $alias = Get-Item -LiteralPath $skillRoot -Force -ErrorAction SilentlyContinue
+        if (-not $alias) {
+            New-Item -ItemType Junction -Path $skillRoot -Target $payloadDir -ErrorAction Stop | Out-Null
+            $alias = Get-Item -LiteralPath $skillRoot -Force
+        }
+        if ($alias.LinkType -ne 'Junction' -or @($alias.Target).Count -ne 1 -or
+            -not [string]::Equals([IO.Path]::GetFullPath([string]$alias.Target[0]).TrimEnd('\', '/'),
+                [IO.Path]::GetFullPath($payloadDir).TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Allegro path alias already exists and points to a different location; no startup changes made.'
+        }
+        Write-Host "SKILL path alias: $skillRoot"
+    }
+    $rootPath = $skillRoot.Replace('\', '/').Replace('"', '\"')
     $block = @($begin, ('xkAllegroInstallRoot = "' + $rootPath + '"'))
     foreach ($name in ($files | Where-Object { $_ -like '*.il' })) {
-        $skillPath = (Join-Path $payloadDir $name).Replace('\', '/').Replace('"', '\"')
-        # ASCII keeps startup parsing independent of the user's codepage.
-        if ($skillPath -match '[^\x20-\x7e]') {
-            throw 'Cadence HOME must use an ASCII path for this installer.'
-        }
+        $skillPath = (Join-Path $skillRoot $name).Replace('\', '/').Replace('"', '\"')
         if ($name -eq 'x_silk_in_out.il') {
             $block += 'load("' + $skillPath + '" "deargds")'
         } elseif ($name -in @('find_pin_no_past.il', 'find_pin_no_solder.il')) {

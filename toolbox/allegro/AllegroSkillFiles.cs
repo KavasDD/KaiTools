@@ -22,6 +22,8 @@ namespace XiaokaiAllegro
             try
             {
                 root = Path.GetFullPath(Environment.ExpandEnvironmentVariables(root.Trim().Trim('"')));
+                string volume = Path.GetPathRoot(root);
+                if (root.Length > volume.Length) root = root.TrimEnd('\\', '/');
                 if (Path.GetFileName(root).Equals("pcbenv", StringComparison.OrdinalIgnoreCase))
                     root = Path.GetDirectoryName(root);
                 if (!Directory.Exists(root)) return;
@@ -36,27 +38,48 @@ namespace XiaokaiAllegro
             catch (NotSupportedException) { }
         }
 
-        public static List<string> FindHomes(string cadRoot)
+        // HOME is authoritative. USERPROFILE and discovered SPB_Data directories
+        // are alternatives, not additional installation targets.
+        public static List<string> SelectHomes(string home, string profile, IEnumerable<string> fallbacks)
         {
             var homes = new List<string>();
-            Add(homes, Environment.GetEnvironmentVariable("HOME"), true);
-            Add(homes, Environment.GetEnvironmentVariable("USERPROFILE"), false);
-            if (!string.IsNullOrEmpty(cadRoot)) Add(homes, Path.Combine(cadRoot, "SPB_Data"), false);
+            Add(homes, home, true);
+            if (homes.Count != 0) return homes;
+            Add(homes, profile, false);
+            if (homes.Count != 0) return homes;
+            foreach (string candidate in fallbacks)
+            {
+                Add(homes, candidate, false);
+                if (homes.Count != 0) break;
+            }
+            return homes;
+        }
+
+        public static List<string> FindHomes(string cadRoot)
+        {
+            return SelectHomes(Environment.GetEnvironmentVariable("HOME"),
+                Environment.GetEnvironmentVariable("USERPROFILE"), FallbackHomes(cadRoot));
+        }
+
+        static IEnumerable<string> FallbackHomes(string cadRoot)
+        {
+            if (!string.IsNullOrEmpty(cadRoot)) yield return Path.Combine(cadRoot, "SPB_Data");
             foreach (string key in new[] { "CDS_INST_DIR", "CDSROOT", "SPB_17_4", "SPB_17_2", "SPB_16_6" })
             {
                 string value = Environment.GetEnvironmentVariable(key);
                 if (string.IsNullOrWhiteSpace(value)) continue;
-                try { Add(homes, Path.Combine(Path.GetDirectoryName(value.TrimEnd('\\', '/')), "SPB_Data"), false); }
+                string candidate = null;
+                try { candidate = Path.Combine(Path.GetDirectoryName(value.TrimEnd('\\', '/')), "SPB_Data"); }
                 catch (ArgumentException) { }
+                if (candidate != null) yield return candidate;
             }
             foreach (DriveInfo drive in DriveInfo.GetDrives())
             {
                 if (!drive.IsReady || drive.DriveType != DriveType.Fixed) continue;
                 foreach (string relative in new[] { @"Cadence\SPB_Data", @"orcad\Cadence\SPB_Data",
                     @"Program Files\Cadence\SPB_Data", @"Program Files (x86)\Cadence\SPB_Data" })
-                    Add(homes, Path.Combine(drive.RootDirectory.FullName, relative), false);
+                    yield return Path.Combine(drive.RootDirectory.FullName, relative);
             }
-            return homes;
         }
 
         public static bool Enabled(string pcbEnv, params string[] dependencies)

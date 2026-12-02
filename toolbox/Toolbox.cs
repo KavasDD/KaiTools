@@ -31,8 +31,8 @@ using XiaokaiAppearance;
 // 装的是哪一版("replacing version X with Y"),不写这个属性的话 csc 会填
 // 0.0.0.0,那句话就永远是错的。两处必须一致,自检里有一条在盯这个
 // (MainForm.Version 对 AssemblyVersion)。
-[assembly: System.Reflection.AssemblyFileVersion("1.6.97.0")]
-[assembly: System.Reflection.AssemblyVersion("1.6.97.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.7.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.7.1.0")]
 [assembly: System.Reflection.AssemblyTitle("小开工具箱")]
 
 namespace CadenceToolbox
@@ -1535,7 +1535,7 @@ namespace CadenceToolbox
         FormWindowState mRestoreWindowState = FormWindowState.Normal;
         readonly HashSet<string> mExpandedPluginGroups = new HashSet<string>();
         // public 是为了让自检能对着上面的 AssemblyFileVersion 比一遍。
-        public const string Version = "1.6.97";
+        public const string Version = "1.7.1";
         string mBackdropId;
         bool mBackdropPending;
         readonly Dictionary<Control, Rectangle> mBackdropSurfaces = new Dictionary<Control, Rectangle>();

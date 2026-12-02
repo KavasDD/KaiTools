@@ -49,7 +49,7 @@ namespace XiaokaiSetup
     {
         // 跟 Toolbox.cs 里的 Version 保持一致 —— build-setup.ps1 会核对,不一致直接
         // 报错。发版必须动这里(见 ship-requires-version-bump 笔记)。
-        public const string Version = "1.6.97";
+        public const string Version = "1.7.1";
         public const string AppName  = "小开工具箱";
         public const string AppExe   = "XiaokaiToolbox.exe";
         public const string UninExe  = "uninstall.exe";
@@ -2019,6 +2019,10 @@ namespace XiaokaiSetup
                   Payload.Has(name) ? Payload.Size(name).ToString("N0") + " 字节" : "载荷里没有");
             foreach (string name in AllegroSkills.Names)
                 t("Allegro SKILL 载荷 " + name, Payload.Has(name), "");
+            string homeSelection = AllegroSkills.TestHomeSelection();
+            t("Allegro 只安装到有效 HOME，忽略备用中文用户目录", homeSelection == null, homeSelection ?? "");
+            string unicodeSkillLifecycle = AllegroSkills.TestLifecycle(true);
+            t("中文 HOME 的 SKILL 安装/升级/停用及原配置字节保留", unicodeSkillLifecycle == null, unicodeSkillLifecycle ?? "");
             string skillLifecycle = AllegroSkills.TestLifecycle();
             t("Allegro SKILL 安装/升级/停用及原配置字节保留", skillLifecycle == null, skillLifecycle ?? "");
             string pluginLifecycle = CapturePlugins.TestLifecycle();
